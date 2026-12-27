@@ -1,5 +1,20 @@
-// Список святкових днів у форматі "YYYY-MM-DD"
-const holidays = new Set();
+// Дні тижня (getUTCDay(): 0 = неділя)
+const DAYS_UK = ["неділя", "понеділок", "вівторок", "середа", "четвер", "п’ятниця", "субота"];
+
+// Державні свята України (місяць, день, назва)
+const UA_HOLIDAYS = [
+    { m: 1, d: 1, name: "Новий рік" },
+    { m: 3, d: 8, name: "Міжнародний жіночий день" },
+    { m: 5, d: 1, name: "День праці" },
+    { m: 5, d: 9, name: "День перемоги над нацизмом" },
+    { m: 6, d: 28, name: "День Конституції України" },
+    { m: 8, d: 24, name: "День Незалежності України" },
+    { m: 10, d: 14, name: "День захисників і захисниць України" },
+    { m: 12, d: 25, name: "Різдво Христове" }
+];
+
+// Збережені святкові дні: "YYYY-MM-DD" -> назва свята
+const holidays = new Map();
 
 const modeSelect = document.getElementById("mode");
 const startInput = document.getElementById("start-date");
@@ -14,10 +29,16 @@ const warningBox = document.getElementById("warning");
 const errorBox = document.getElementById("error");
 
 const holidayInput = document.getElementById("holiday-input");
+const holidayNameInput = document.getElementById("holiday-name");
 const addHolidayBtn = document.getElementById("add-holiday-btn");
+const loadUaBtn = document.getElementById("load-ua-btn");
+const uaYearSpan = document.getElementById("ua-year");
+const clearHolidaysBtn = document.getElementById("clear-holidays-btn");
 const holidayList = document.getElementById("holiday-list");
+const holidayEmpty = document.getElementById("holiday-empty");
+const holidayCount = document.getElementById("holiday-count");
 
-// --- Допоміжні функції для роботи з датами (у UTC, без зсувів часового поясу) ---
+// --- Робота з датами у UTC (без зсувів часового поясу) ---
 
 function parseDate(str) {
     if (!str) return null;
@@ -47,25 +68,31 @@ function isSunday(date) {
     return date.getUTCDay() === 0;
 }
 
-// --- Основні функції розрахунку ---
+function getActiveYear() {
+    const dt = parseDate(startInput.value) || parseDate(endInput.value);
+    return dt ? dt.getUTCFullYear() : 2020;
+}
 
-// 1. Розрахунок тривалості за датами початку та завершення
+// --- Три основні функції розрахунку ---
+
+// 1. Тривалість за датами початку і завершення
 function calcDuration(start, end, inclusive) {
     const lastDay = inclusive ? end : addDays(end, -1);
     let days = 0;
-    let skippedHolidays = 0;
+    const matched = [];
 
     for (let d = start; d <= lastDay; d = addDays(d, 1)) {
-        if (holidays.has(toIso(d))) {
-            skippedHolidays++;
+        const iso = toIso(d);
+        if (holidays.has(iso)) {
+            matched.push(`${toDisplay(d)} (${holidays.get(iso)})`);
         } else {
             days++;
         }
     }
-    return { days, skippedHolidays };
+    return { days, matched };
 }
 
-// 2. Розрахунок дати завершення за датою початку та тривалістю
+// 2. Дата завершення за датою початку і тривалістю
 function calcEndDate(start, duration, inclusive) {
     let counted = 0;
     let current = start;
@@ -81,7 +108,7 @@ function calcEndDate(start, duration, inclusive) {
     return inclusive ? current : addDays(current, 1);
 }
 
-// 3. Розрахунок дати початку за датою завершення та тривалістю
+// 3. Дата початку за датою завершення і тривалістю
 function calcStartDate(end, duration, inclusive) {
     let counted = 0;
     let current = inclusive ? end : addDays(end, -1);
@@ -97,7 +124,7 @@ function calcStartDate(end, duration, inclusive) {
     return current;
 }
 
-// --- Оновлення інтерфейсу ---
+// --- Інтерфейс ---
 
 function updateMode() {
     const mode = modeSelect.value;
@@ -108,15 +135,19 @@ function updateMode() {
 }
 
 function showResult(start, end, inclusive) {
-    const { days, skippedHolidays } = calcDuration(start, end, inclusive);
+    const { days, matched } = calcDuration(start, end, inclusive);
 
-    outputBox.textContent =
-        `Відпустка: ${toDisplay(start)} – ${toDisplay(end)} | ` +
-        `Тривалість: ${days} дн.` +
-        (skippedHolidays > 0 ? ` (не враховано свят: ${skippedHolidays})` : "");
+    let text =
+        `Період: ${toDisplay(start)} (${DAYS_UK[start.getUTCDay()]}) – ` +
+        `${toDisplay(end)} (${DAYS_UK[end.getUTCDay()]}) | ` +
+        `Тривалість: ${days} дн.`;
+    if (matched.length > 0) {
+        text += ` | Виключено свят (${matched.length}): ${matched.join(", ")}.`;
+    }
+    outputBox.textContent = text;
     outputBox.hidden = false;
 
-    // Перевірка на неділю (тільки попередження)
+    // Попередження про неділю (не блокує розрахунок)
     const warnings = [];
     if (isSunday(start)) {
         warnings.push(`Дата початку (${toDisplay(start)}) припадає на неділю.`);
@@ -124,7 +155,6 @@ function showResult(start, end, inclusive) {
     if (isSunday(end)) {
         warnings.push(`Дата завершення (${toDisplay(end)}) припадає на неділю.`);
     }
-
     if (warnings.length > 0) {
         warningBox.textContent = "Увага! " + warnings.join(" ");
         warningBox.hidden = false;
@@ -154,8 +184,7 @@ function calculate() {
             errorBox.hidden = false;
             return;
         }
-        const { days } = calcDuration(start, end, inclusive);
-        durationInput.value = days;
+        durationInput.value = calcDuration(start, end, inclusive).days;
         showResult(start, end, inclusive);
         return;
     }
@@ -177,7 +206,7 @@ function calculate() {
         const end = calcEndDate(start, duration, inclusive);
         endInput.value = toIso(end);
         showResult(start, end, inclusive);
-    } else if (mode === "start") {
+    } else {
         const end = parseDate(endInput.value);
         if (!end) {
             errorBox.textContent = "Введіть дату завершення.";
@@ -191,12 +220,14 @@ function calculate() {
 }
 
 function renderHolidays() {
+    const entries = Array.from(holidays.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+    holidayCount.textContent = String(entries.length);
+    holidayEmpty.hidden = entries.length > 0;
     holidayList.innerHTML = "";
-    const sorted = Array.from(holidays).sort();
 
-    for (const iso of sorted) {
+    for (const [iso, name] of entries) {
         const li = document.createElement("li");
-        li.textContent = toDisplay(parseDate(iso));
+        li.textContent = `${toDisplay(parseDate(iso))} — ${name}`;
 
         const delBtn = document.createElement("button");
         delBtn.type = "button";
@@ -205,6 +236,7 @@ function renderHolidays() {
         delBtn.addEventListener("click", () => {
             holidays.delete(iso);
             renderHolidays();
+            if (!outputBox.hidden) calculate();
         });
 
         li.appendChild(delBtn);
@@ -216,6 +248,8 @@ function renderHolidays() {
 
 modeSelect.addEventListener("change", updateMode);
 calcBtn.addEventListener("click", calculate);
+startInput.addEventListener("change", () => { uaYearSpan.textContent = String(getActiveYear()); });
+endInput.addEventListener("change", () => { uaYearSpan.textContent = String(getActiveYear()); });
 
 clearBtn.addEventListener("click", () => {
     startInput.value = "";
@@ -224,13 +258,34 @@ clearBtn.addEventListener("click", () => {
     outputBox.hidden = true;
     warningBox.hidden = true;
     errorBox.hidden = true;
+    uaYearSpan.textContent = String(getActiveYear());
 });
 
 addHolidayBtn.addEventListener("click", () => {
     if (!holidayInput.value) return;
-    holidays.add(holidayInput.value);
+    const name = holidayNameInput.value.trim() || "Святковий день";
+    holidays.set(holidayInput.value, name);
     holidayInput.value = "";
+    holidayNameInput.value = "";
     renderHolidays();
+    if (!outputBox.hidden) calculate();
+});
+
+loadUaBtn.addEventListener("click", () => {
+    const y = getActiveYear();
+    for (const h of UA_HOLIDAYS) {
+        const iso = `${y}-${String(h.m).padStart(2, "0")}-${String(h.d).padStart(2, "0")}`;
+        holidays.set(iso, h.name);
+    }
+    renderHolidays();
+    if (!outputBox.hidden) calculate();
+});
+
+clearHolidaysBtn.addEventListener("click", () => {
+    holidays.clear();
+    renderHolidays();
+    if (!outputBox.hidden) calculate();
 });
 
 updateMode();
+renderHolidays();
