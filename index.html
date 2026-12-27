@@ -4,23 +4,27 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Калькулятор відпустки</title>
-    <link rel="stylesheet" href="style.css">
-    <script src="script.js" defer></script>
+    <link rel="stylesheet" href="style.css?v=2">
+    <script src="script.js?v=2" defer></script>
 </head>
 <body>
     <header class="header">
         <div class="wrap">
+            <span class="tag">ІДЗ · JavaScript</span>
             <h1>Калькулятор відпустки</h1>
-            <p>Розрахунок дати початку, тривалості або дати завершення відпустки з урахуванням свят і неділь</p>
+            <p>Визначення дати початку, тривалості або дати завершення відпустки з урахуванням свят і неділь</p>
         </div>
     </header>
 
     <main class="wrap grid">
         <section class="card">
-            <h2>Параметри відпустки</h2>
+            <div class="card-head">
+                <h2>Параметри розрахунку</h2>
+                <button type="button" id="clear-btn" class="btn-ghost small">Очистити</button>
+            </div>
 
             <div class="field">
-                <label for="mode">Що потрібно розрахувати:</label>
+                <label for="mode">Що потрібно розрахувати</label>
                 <select id="mode">
                     <option value="duration">Тривалість (за датами початку і завершення)</option>
                     <option value="end">Дату завершення (за датою початку і тривалістю)</option>
@@ -30,34 +34,56 @@
 
             <div class="row-3">
                 <div class="field">
-                    <label for="start-date">Дата початку:</label>
+                    <label for="start-date">Дата початку</label>
                     <input type="date" id="start-date">
                 </div>
 
                 <div class="field">
-                    <label for="duration">Тривалість (днів):</label>
-                    <input type="number" id="duration" min="1" placeholder="Наприклад, 14" disabled>
+                    <label for="duration">Тривалість (днів)</label>
+                    <input type="number" id="duration" min="1" placeholder="14" disabled>
                 </div>
 
                 <div class="field">
-                    <label for="end-date">Дата завершення:</label>
+                    <label for="end-date">Дата завершення</label>
                     <input type="date" id="end-date">
                 </div>
             </div>
 
             <label class="checkbox">
                 <input type="checkbox" id="inclusive" checked>
-                Рахувати дати початку і завершення включно (за замовчуванням)
+                <span>Рахувати дати початку і завершення включно (за замовчуванням)</span>
             </label>
 
-            <div class="buttons">
-                <button type="button" id="calc-btn">Розрахувати</button>
-                <button type="button" id="clear-btn" class="secondary">Очистити</button>
-            </div>
+            <button type="button" id="calc-btn" class="btn-primary">Розрахувати</button>
 
             <div id="error" class="alert error" hidden></div>
             <div id="warning" class="alert warning" hidden></div>
-            <div id="output" class="alert result" hidden></div>
+
+            <div id="result-box" class="result-card" hidden>
+                <div class="result-top">
+                    <span id="result-title">Результат</span>
+                    <strong id="result-main">—</strong>
+                </div>
+                <div class="result-stats">
+                    <div class="stat">
+                        <span>Початок</span>
+                        <strong id="res-start">—</strong>
+                    </div>
+                    <div class="stat">
+                        <span>Завершення</span>
+                        <strong id="res-end">—</strong>
+                    </div>
+                    <div class="stat">
+                        <span>Відпустка</span>
+                        <strong id="res-days">—</strong>
+                    </div>
+                    <div class="stat">
+                        <span>Свята</span>
+                        <strong id="res-holidays">0</strong>
+                    </div>
+                </div>
+                <p id="res-holidays-list" class="res-note" hidden></p>
+            </div>
         </section>
 
         <section class="card">
@@ -65,19 +91,20 @@
                 <h2>Святкові дні</h2>
                 <span id="holiday-count" class="badge">0</span>
             </div>
-            <p class="hint">Святкові дні, що потрапляють у період відпустки, не зараховуються у її тривалість.</p>
+            <p class="hint">Святкові дні, які припадають на період відпустки, не входять у її тривалість.</p>
 
             <div class="holiday-form">
-                <input type="date" id="holiday-input">
-                <input type="text" id="holiday-name" placeholder="Назва свята (необов’язково)" maxlength="50">
-                <button type="button" id="add-holiday-btn" class="secondary">Додати</button>
+                <input type="date" id="holiday-input" aria-label="Дата свята">
+                <input type="text" id="holiday-name" placeholder="Назва (необов’язково)" maxlength="50" aria-label="Назва свята">
+                <button type="button" id="add-holiday-btn" class="btn-soft">Додати</button>
             </div>
+            <div id="holiday-msg" class="holiday-msg" hidden></div>
 
             <div class="holiday-actions">
-                <button type="button" id="load-ua-btn" class="secondary small">
-                    Додати свята України (<span id="ua-year">2020</span>)
+                <button type="button" id="load-ua-btn" class="btn-soft small">
+                    + Свята України (<span id="ua-year">2020</span>)
                 </button>
-                <button type="button" id="clear-holidays-btn" class="secondary small">Очистити список</button>
+                <button type="button" id="clear-holidays-btn" class="btn-ghost small">Очистити список</button>
             </div>
 
             <ul id="holiday-list" class="holiday-list"></ul>

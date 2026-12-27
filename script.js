@@ -24,13 +24,22 @@ const inclusiveCheck = document.getElementById("inclusive");
 
 const calcBtn = document.getElementById("calc-btn");
 const clearBtn = document.getElementById("clear-btn");
-const outputBox = document.getElementById("output");
-const warningBox = document.getElementById("warning");
 const errorBox = document.getElementById("error");
+const warningBox = document.getElementById("warning");
+
+const resultBox = document.getElementById("result-box");
+const resultTitle = document.getElementById("result-title");
+const resultMain = document.getElementById("result-main");
+const resStart = document.getElementById("res-start");
+const resEnd = document.getElementById("res-end");
+const resDays = document.getElementById("res-days");
+const resHolidays = document.getElementById("res-holidays");
+const resHolidaysList = document.getElementById("res-holidays-list");
 
 const holidayInput = document.getElementById("holiday-input");
 const holidayNameInput = document.getElementById("holiday-name");
 const addHolidayBtn = document.getElementById("add-holiday-btn");
+const holidayMsg = document.getElementById("holiday-msg");
 const loadUaBtn = document.getElementById("load-ua-btn");
 const uaYearSpan = document.getElementById("ua-year");
 const clearHolidaysBtn = document.getElementById("clear-holidays-btn");
@@ -75,7 +84,6 @@ function getActiveYear() {
 
 // --- Три основні функції розрахунку ---
 
-// 1. Тривалість за датами початку і завершення
 function calcDuration(start, end, inclusive) {
     const lastDay = inclusive ? end : addDays(end, -1);
     let days = 0;
@@ -92,7 +100,6 @@ function calcDuration(start, end, inclusive) {
     return { days, matched };
 }
 
-// 2. Дата завершення за датою початку і тривалістю
 function calcEndDate(start, duration, inclusive) {
     let counted = 0;
     let current = start;
@@ -108,7 +115,6 @@ function calcEndDate(start, duration, inclusive) {
     return inclusive ? current : addDays(current, 1);
 }
 
-// 3. Дата початку за датою завершення і тривалістю
 function calcStartDate(end, duration, inclusive) {
     let counted = 0;
     let current = inclusive ? end : addDays(end, -1);
@@ -136,16 +142,31 @@ function updateMode() {
 
 function showResult(start, end, inclusive) {
     const { days, matched } = calcDuration(start, end, inclusive);
+    const mode = modeSelect.value;
 
-    let text =
-        `Період: ${toDisplay(start)} (${DAYS_UK[start.getUTCDay()]}) – ` +
-        `${toDisplay(end)} (${DAYS_UK[end.getUTCDay()]}) | ` +
-        `Тривалість: ${days} дн.`;
-    if (matched.length > 0) {
-        text += ` | Виключено свят (${matched.length}): ${matched.join(", ")}.`;
+    if (mode === "duration") {
+        resultTitle.textContent = "Тривалість відпустки";
+        resultMain.textContent = `${days} дн.`;
+    } else if (mode === "end") {
+        resultTitle.textContent = "Дата завершення";
+        resultMain.textContent = `${toDisplay(end)} (${DAYS_UK[end.getUTCDay()]})`;
+    } else {
+        resultTitle.textContent = "Дата початку";
+        resultMain.textContent = `${toDisplay(start)} (${DAYS_UK[start.getUTCDay()]})`;
     }
-    outputBox.textContent = text;
-    outputBox.hidden = false;
+
+    resStart.textContent = `${toDisplay(start)} (${DAYS_UK[start.getUTCDay()]})`;
+    resEnd.textContent = `${toDisplay(end)} (${DAYS_UK[end.getUTCDay()]})`;
+    resDays.textContent = `${days} дн.`;
+    resHolidays.textContent = String(matched.length);
+
+    if (matched.length > 0) {
+        resHolidaysList.textContent = `Виключені свята: ${matched.join(", ")}.`;
+        resHolidaysList.hidden = false;
+    } else {
+        resHolidaysList.hidden = true;
+    }
+    resultBox.hidden = false;
 
     // Попередження про неділю (не блокує розрахунок)
     const warnings = [];
@@ -156,7 +177,7 @@ function showResult(start, end, inclusive) {
         warnings.push(`Дата завершення (${toDisplay(end)}) припадає на неділю.`);
     }
     if (warnings.length > 0) {
-        warningBox.textContent = "Увага! " + warnings.join(" ");
+        warningBox.textContent = "⚠ Увага! " + warnings.join(" ");
         warningBox.hidden = false;
     } else {
         warningBox.hidden = true;
@@ -165,7 +186,7 @@ function showResult(start, end, inclusive) {
 
 function calculate() {
     errorBox.hidden = true;
-    outputBox.hidden = true;
+    resultBox.hidden = true;
     warningBox.hidden = true;
 
     const mode = modeSelect.value;
@@ -227,18 +248,24 @@ function renderHolidays() {
 
     for (const [iso, name] of entries) {
         const li = document.createElement("li");
-        li.textContent = `${toDisplay(parseDate(iso))} — ${name}`;
+        const span = document.createElement("span");
+        const dateEl = document.createElement("span");
+        dateEl.className = "holiday-date";
+        dateEl.textContent = toDisplay(parseDate(iso));
+        span.appendChild(dateEl);
+        span.appendChild(document.createTextNode(` — ${name}`));
 
         const delBtn = document.createElement("button");
         delBtn.type = "button";
-        delBtn.className = "secondary";
+        delBtn.className = "btn-ghost";
         delBtn.textContent = "×";
         delBtn.addEventListener("click", () => {
             holidays.delete(iso);
             renderHolidays();
-            if (!outputBox.hidden) calculate();
+            if (!resultBox.hidden) calculate();
         });
 
+        li.appendChild(span);
         li.appendChild(delBtn);
         holidayList.appendChild(li);
     }
@@ -255,36 +282,43 @@ clearBtn.addEventListener("click", () => {
     startInput.value = "";
     durationInput.value = "";
     endInput.value = "";
-    outputBox.hidden = true;
+    resultBox.hidden = true;
     warningBox.hidden = true;
     errorBox.hidden = true;
     uaYearSpan.textContent = String(getActiveYear());
 });
 
 addHolidayBtn.addEventListener("click", () => {
-    if (!holidayInput.value) return;
+    if (!holidayInput.value) {
+        holidayMsg.textContent = "Оберіть дату свята перед додаванням.";
+        holidayMsg.hidden = false;
+        return;
+    }
+    holidayMsg.hidden = true;
     const name = holidayNameInput.value.trim() || "Святковий день";
     holidays.set(holidayInput.value, name);
     holidayInput.value = "";
     holidayNameInput.value = "";
     renderHolidays();
-    if (!outputBox.hidden) calculate();
+    if (!resultBox.hidden) calculate();
 });
 
 loadUaBtn.addEventListener("click", () => {
+    holidayMsg.hidden = true;
     const y = getActiveYear();
     for (const h of UA_HOLIDAYS) {
         const iso = `${y}-${String(h.m).padStart(2, "0")}-${String(h.d).padStart(2, "0")}`;
         holidays.set(iso, h.name);
     }
     renderHolidays();
-    if (!outputBox.hidden) calculate();
+    if (!resultBox.hidden) calculate();
 });
 
 clearHolidaysBtn.addEventListener("click", () => {
+    holidayMsg.hidden = true;
     holidays.clear();
     renderHolidays();
-    if (!outputBox.hidden) calculate();
+    if (!resultBox.hidden) calculate();
 });
 
 updateMode();
