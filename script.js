@@ -121,7 +121,7 @@
         return `${n} днів`;
     }
 
-    // --- Core calculation logic ---
+    // Core calculation logic 
 
     function getActiveYear() {
         const startDt = parseIsoDate(startInput.value);
@@ -202,7 +202,7 @@
         return cursor;
     }
 
-    // --- UI helpers ---
+    // UI helpers 
 
     function showError(message) {
         errorBox.textContent = message;
@@ -436,7 +436,7 @@
         }
     }
 
-    // --- Event listeners ---
+    // Event listeners 
 
     modeButtons.forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -533,7 +533,6 @@
         });
     });
 
-    // Init
     setMode("duration");
     updateUaHolidayYearLabel();
     renderHolidays();
